@@ -147,10 +147,13 @@ popkin_A <- function(
         Vi <- Vi * ( 1 - Vi )
         
         # in the mean_of_ratios formulation it's extra critical to handle fixed loci correctly... but let's just do the same thing both ways
-        indexes_not_fixed <- Vi > 0 # these are the good cases
+        indexes_not_fixed <- !is.na(Vi) & Vi > 0 # these are the good cases (a locus without data is dropped too)
         # filter everything if needed (will increase memory but it's easy to see things are handled correctly)
         if (any(!indexes_not_fixed)) {
-            Xi <- Xi[indexes_not_fixed,]
+            # skip chunk if no non-fixed loci remain
+            if (!any(indexes_not_fixed))
+                next
+            Xi <- Xi[indexes_not_fixed, , drop = FALSE]
             Vi <- Vi[indexes_not_fixed]
         }
 
