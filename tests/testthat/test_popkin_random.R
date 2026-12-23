@@ -93,3 +93,54 @@ test_that( "popkin_A MOR works on random data with missingness", {
     expect_equal( obj$A, A_exp )
     expect_equal( obj$M, M_exp )
 })
+
+test_that( "popkin and popkin_A drop all-missing loci consistently", {
+    set.seed( 1 )
+    X_base <- matrix( sample( 0:2, 50 * 4, replace = TRUE ), nrow = 50 )
+
+    # all-NA locus with a fixed locus in the same chunk (issue #8)
+    X_both <- X_base
+    X_both[ 1, ] <- NA
+    X_both[ 2, ] <- 0
+    for ( mor in c( FALSE, TRUE ) ) {
+        expect_silent( phi_both <- popkin( X_both, mean_of_ratios = mor ) )
+        expect_silent( phi_drop <- popkin( X_both[ -1, ], mean_of_ratios = mor ) )
+        expect_identical( phi_both, phi_drop )
+        expect_false( anyNA( phi_both ) )
+    }
+
+    # all-NA locus without any fixed locus in the chunk (issue #6)
+    X_no_fixed <- X_base[ rowMeans( X_base ) > 0 & rowMeans( X_base ) < 2, ]
+    X_na_only <- rbind( NA, X_no_fixed )
+    for ( mor in c( FALSE, TRUE ) ) {
+        expect_silent( res_na <- popkin_A( X_na_only, mean_of_ratios = mor ) )
+        expect_silent( res_clean <- popkin_A( X_no_fixed, mean_of_ratios = mor ) )
+        expect_identical( res_na, res_clean )
+    }
+
+    # chunk collapsing to 1 or 0 kept rows (drop = FALSE and all-dropped chunk)
+    X_one_kept <- matrix(
+        c(
+            NA, NA, NA, NA,
+            0, 0, 0, 0,
+            0, 1, 2, 1
+        ),
+        nrow = 3,
+        byrow = TRUE
+    )
+    X_one_clean <- X_one_kept[ 3, , drop = FALSE ]
+    for ( mor in c( FALSE, TRUE ) ) {
+        expect_identical(
+            popkin_A( X_one_kept, mean_of_ratios = mor ),
+            popkin_A( X_one_clean, mean_of_ratios = mor )
+        )
+        expect_equal(
+            popkin_A( X_one_kept, mean_of_ratios = mor, m_chunk_max = 1 ),
+            popkin_A( X_one_clean, mean_of_ratios = mor, m_chunk_max = 1 )
+        )
+        expect_equal(
+            popkin( t( X_one_kept ), loci_on_cols = TRUE, mean_of_ratios = mor ),
+            popkin( t( X_one_clean ), loci_on_cols = TRUE, mean_of_ratios = mor )
+        )
+    }
+})
